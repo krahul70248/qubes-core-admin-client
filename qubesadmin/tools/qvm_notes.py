@@ -128,11 +128,11 @@ def main(args=None, app=None):
 
     ConfirmAction.use_the_force = args.force
 
-    if args.filename:
+    if args.filename is not None:
         args.action = "import"
-    if args.notes:
+    if args.notes is not None:
         args.action = "set"
-    if args.append:
+    if args.append is not None:
         args.action = "append"
 
     exit_code: int = 0
@@ -157,7 +157,12 @@ def main(args=None, app=None):
                     if last_modified != os.path.getmtime(temp.name):
                         with open(temp.name, encoding="utf-8") as notes_file:
                             qube.set_notes(notes_file.read())
-            except qubesadmin.exc.QubesException as e:
+            except (
+                qubesadmin.exc.QubesException,
+                OSError,
+                UnicodeError,
+                subprocess.CalledProcessError,
+            ) as e:
                 logging.error("Failed to edit qube notes: %s", str(e))
                 exit_code = 1
             finally: # TODO can be removed once we use delete_on_close=False
@@ -180,7 +185,7 @@ def main(args=None, app=None):
                 with open(args.filename, encoding="utf-8") as notes_file:
                     notes = notes_file.read()
                 qube.set_notes(notes)
-            except qubesadmin.exc.QubesException as e:
+            except (qubesadmin.exc.QubesException, OSError, UnicodeError) as e:
                 logging.error("Unable to import notes file: %s", str(e))
                 exit_code = 1
         case "append":

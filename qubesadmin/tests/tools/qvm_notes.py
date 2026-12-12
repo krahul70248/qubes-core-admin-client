@@ -21,6 +21,7 @@
 
 # pylint: disable=missing-docstring
 
+import subprocess
 import tempfile
 from unittest.mock import patch
 
@@ -101,6 +102,95 @@ class TC_00_qvm_notes(qubesadmin.tests.QubesTestCase):
                 ),
                 0,
             )
+        self.assertAllCalled()
+
+    @patch("subprocess.run")
+    def test_0041_empty_set(self, run):
+        self.app.expected_calls[("dom0", "admin.vm.List", None, None)] = (
+            b"0\x00vm class=AppVM state=Running\n"
+        )
+        self.app.expected_calls[("vm", "admin.vm.notes.Set", None, b"")] = (
+            b"0\x00"
+        )
+        self.assertEqual(
+            qubesadmin.tools.qvm_notes.main(
+                ["vm", "--force", "--set", ""], app=self.app
+            ),
+            0,
+        )
+        run.assert_not_called()
+        self.assertAllCalled()
+
+    @patch("subprocess.run")
+    def test_0042_empty_append(self, run):
+        self.app.expected_calls[("dom0", "admin.vm.List", None, None)] = (
+            b"0\x00vm class=AppVM state=Running\n"
+        )
+        self.app.expected_calls[("vm", "admin.vm.notes.Get", None, None)] = (
+            b"0\x00Note 1"
+        )
+        self.app.expected_calls[
+            ("vm", "admin.vm.notes.Set", None, b"Note 1\n")
+        ] = b"0\x00"
+        self.assertEqual(
+            qubesadmin.tools.qvm_notes.main(
+                ["vm", "--append", ""], app=self.app
+            ),
+            0,
+        )
+        run.assert_not_called()
+        self.assertAllCalled()
+
+    @patch("subprocess.run")
+    def test_0043_missing_import(self, run):
+        self.app.expected_calls[("dom0", "admin.vm.List", None, None)] = (
+            b"0\x00vm class=AppVM state=Running\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertLogs(level="ERROR") as logs:
+                self.assertEqual(
+                    qubesadmin.tools.qvm_notes.main(
+                        ["vm", "--import", directory + "/missing.txt"],
+                        app=self.app,
+                    ),
+                    1,
+                )
+            self.assertIn("Unable to import notes file", logs.output[0])
+        run.assert_not_called()
+        self.assertAllCalled()
+
+    def test_0044_invalid_utf8_import(self):
+        self.app.expected_calls[("dom0", "admin.vm.List", None, None)] = (
+            b"0\x00vm class=AppVM state=Running\n"
+        )
+        with tempfile.NamedTemporaryFile() as temp:
+            temp.write(b"\xff")
+            temp.flush()
+            with self.assertLogs(level="ERROR") as logs:
+                self.assertEqual(
+                    qubesadmin.tools.qvm_notes.main(
+                        ["vm", "--import", temp.name], app=self.app
+                    ),
+                    1,
+                )
+            self.assertIn("Unable to import notes file", logs.output[0])
+        self.assertAllCalled()
+
+    @patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "editor"))
+    def test_0045_editor_exit_error(self, run):
+        self.app.expected_calls[("dom0", "admin.vm.List", None, None)] = (
+            b"0\x00vm class=AppVM state=Running\n"
+        )
+        self.app.expected_calls[("vm", "admin.vm.notes.Get", None, None)] = (
+            b"0\x00Note 1"
+        )
+        with self.assertLogs(level="ERROR") as logs:
+            self.assertEqual(
+                qubesadmin.tools.qvm_notes.main(["vm", "--edit"], app=self.app),
+                1,
+            )
+        self.assertIn("Failed to edit qube notes", logs.output[0])
+        run.assert_called_once()
         self.assertAllCalled()
 
     def test_005_append(self):
