@@ -251,6 +251,23 @@ class TC_00_qvm_volume(qubesadmin.tests.QubesTestCase):
                 app=self.app))
         self.assertAllCalled()
 
+    def test_014_resize_invalid_size(self):
+        self.app.expected_calls[('dom0', 'admin.vm.List', None, None)] = (
+            b'0\x00testvm class=AppVM state=Running\n'
+        )
+        self.app.expected_calls[
+            ('testvm', 'admin.vm.volume.List', None, None)
+        ] = b'0\x00root\nprivate\n'
+        with qubesadmin.tests.tools.StderrBuffer() as stderr:
+            self.assertEqual(
+                1,
+                qubesadmin.tools.qvm_volume.main(
+                    ['resize', 'testvm:private', 'badMiB'], app=self.app
+                ),
+            )
+        self.assertIn('Invalid size: BADMIB.', stderr.getvalue())
+        self.assertAllCalled()
+
     def test_020_revert(self):
         self.app.expected_calls[('dom0', 'admin.vm.List', None, None)] = \
             b'0\x00testvm class=AppVM state=Running\n'

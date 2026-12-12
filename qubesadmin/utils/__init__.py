@@ -63,13 +63,21 @@ def parse_size(size: str) -> int:
     ]
 
     size = size.strip().upper()
-    if size.isdigit():
-        return int(size)
-
-    for unit, multiplier in units:
+    number = size
+    multiplier = 1
+    for unit, unit_multiplier in units:
         if size.endswith(unit.upper()):
-            size = size[: -len(unit)].strip()
-            return int(size) * multiplier
+            number = size[: -len(unit)].strip()
+            multiplier = unit_multiplier
+            break
+
+    try:
+        value = int(number)
+    except ValueError:
+        pass
+    else:
+        if value >= 0:
+            return value * multiplier
 
     raise qubesadmin.exc.QubesException("Invalid size: {0}.".format(size))
 

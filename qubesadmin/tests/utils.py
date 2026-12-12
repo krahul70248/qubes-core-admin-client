@@ -163,3 +163,20 @@ class TestVMExecEncode(qubesadmin.tests.QubesTestCase):
             qubesadmin.utils.encode_for_vmexec(
                 ['touch', '/home/user/.profile']),
             'touch+-2Fhome-2Fuser-2F.profile')
+
+class TestParseSize(qubesadmin.tests.QubesTestCase):
+    def test_valid_decimal_and_binary_units(self):
+        for value, expected in (
+            ("0", 0), ("100", 100), (" 12 kB ", 12000),
+            ("12 KiB", 12288), ("2 GiB", 2 * 1024**3),
+            ("2 GB", 2 * 1000**3),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(qubesadmin.utils.parse_size(value), expected)
+
+    def test_invalid_sizes_report_qubes_error(self):
+        for value in ("", "abc", "abcK", "K", "1.5GB", "-1",
+                      "-1K", "-1 MiB", "²", "1TB"):
+            with self.subTest(value=value):
+                with self.assertRaises(qubesadmin.exc.QubesException):
+                    qubesadmin.utils.parse_size(value)
