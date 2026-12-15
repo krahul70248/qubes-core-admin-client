@@ -20,10 +20,28 @@
 
 # pylint: disable=missing-docstring
 
+import unittest
+
 import qubesadmin.tests
 import qubesadmin.utils
 
 from qubesadmin.tests import mock_app
+
+
+class TestSizeUnits(unittest.TestCase):
+    def test_exact_binary_units(self):
+        for power, unit in enumerate(('KiB', 'MiB', 'GiB'), start=1):
+            with self.subTest(unit=unit):
+                self.assertEqual(
+                    qubesadmin.utils.bytes_to_kmg(1024 ** power),
+                    '1 ' + unit)
+
+    def test_adjacent_sizes(self):
+        self.assertEqual(qubesadmin.utils.bytes_to_kmg(1023), '1023 B')
+        self.assertEqual(qubesadmin.utils.bytes_to_kmg(1025), '1 KiB')
+        self.assertEqual(qubesadmin.utils.kbytes_to_kmg(1023), '1023 KiB')
+        self.assertEqual(qubesadmin.utils.mbytes_to_kmg(1023), '1023 MiB')
+
 
 class TestVMUsage(qubesadmin.tests.QubesTestCase):
     def setUp(self):
